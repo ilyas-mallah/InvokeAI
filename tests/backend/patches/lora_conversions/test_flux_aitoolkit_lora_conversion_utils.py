@@ -10,6 +10,9 @@ from invokeai.backend.patches.lora_conversions.flux_aitoolkit_lora_conversion_ut
     is_state_dict_likely_in_flux_aitoolkit_format,
     lora_model_from_flux_aitoolkit_state_dict,
 )
+from invokeai.backend.patches.lora_conversions.flux_bfl_peft_lora_conversion_utils import (
+    convert_bfl_lora_patch_to_diffusers,
+)
 from tests.backend.patches.lora_conversions.lora_state_dicts.flux_dora_onetrainer_format import (
     state_dict_keys as flux_onetrainer_state_dict_keys,
 )
@@ -87,3 +90,23 @@ def test_lora_model_from_flux_aitoolkit_state_dict_groups_alpha_with_block_and_t
     }
     assert set(model.layers) == expected_keys
     assert all(layer.scale() == pytest.approx(alpha / rank) for layer in model.layers.values())
+
+
+def test_flux2_lora_mixing_bfl_and_diffusers_names_keeps_every_layer():
+    """The layout of ComfyUI's FLUX.2 [dev] Turbo LoRA."""
+    state_dict: dict[str, torch.Tensor] = {}
+    for layer_name in (
+        "diffusion_model.single_blocks.0.linear1",
+        "transformer.transformer_blocks.0.attn.to_q",
+        "transformer.transformer_blocks.0.attn.to_add_out",
+    ):
+        state_dict[f"{layer_name}.lora_A.weight"] = torch.ones(4, 8)
+        state_dict[f"{layer_name}.lora_B.weight"] = torch.ones(8, 4)
+
+    model = convert_bfl_lora_patch_to_diffusers(lora_model_from_flux_aitoolkit_state_dict(state_dict))
+
+    assert set(model.layers) == {
+        "lora_transformer-single_transformer_blocks.0.attn.to_qkv_mlp_proj",
+        "lora_transformer-transformer_blocks.0.attn.to_q",
+        "lora_transformer-transformer_blocks.0.attn.to_add_out",
+    }

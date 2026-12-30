@@ -79,7 +79,8 @@ def _group_state_by_submodel(state_dict: dict[str, Any]) -> GroupedStateDict:
     for key, value in state_dict.items():
         submodel_name, param_name = key.split(".", 1)
         match submodel_name:
-            case "diffusion_model":
+            # Some files mix both prefixes, such as ComfyUI's FLUX.2 [dev] Turbo LoRA.
+            case "diffusion_model" | "transformer":
                 grouped.transformer[param_name] = value
             case _:
                 logger.warning(f"Unexpected submodel name: {submodel_name}")
